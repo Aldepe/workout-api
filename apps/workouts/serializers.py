@@ -92,6 +92,31 @@ class WorkoutFilterSerializer(serializers.Serializer):
         return attrs
 
 
+class WeeklyStatSerializer(serializers.Serializer):
+    """Output contract of /stats/weekly/ (decimals as strings, ADR-0011)."""
+
+    week_start = serializers.DateField()
+    workouts = serializers.IntegerField()
+    minutes = serializers.IntegerField()
+    volume_kg = serializers.DecimalField(max_digits=14, decimal_places=2)
+
+
+class RecordSerializer(serializers.Serializer):
+    exercise = serializers.CharField()
+    weight_kg = serializers.DecimalField(max_digits=6, decimal_places=2)
+    reps = serializers.IntegerField()
+    workout_id = serializers.IntegerField()
+    achieved_at = serializers.DateTimeField()
+
+
+class ProgressPointSerializer(serializers.Serializer):
+    workout_id = serializers.IntegerField()
+    performed_at = serializers.DateTimeField()
+    max_weight_kg = serializers.DecimalField(max_digits=6, decimal_places=2, allow_null=True)
+    total_sets = serializers.IntegerField()
+    volume_kg = serializers.DecimalField(max_digits=14, decimal_places=2)
+
+
 class WeeklyStatsQuerySerializer(serializers.Serializer):
     weeks = serializers.IntegerField(min_value=1, max_value=52, default=8)
 

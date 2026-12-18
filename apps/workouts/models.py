@@ -21,6 +21,9 @@ class Workout(models.Model):
     performed_at = models.DateTimeField()
     duration_minutes = models.PositiveIntegerField(validators=[MinValueValidator(1)])
     notes = models.TextField(blank=True)
+    # Idempotency (ADR-0002 / ADR-0012): the DB is the last line of defence.
+    idempotency_key = models.UUIDField(null=True, blank=True, editable=False)
+    idempotency_fingerprint = models.CharField(max_length=64, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -28,6 +31,13 @@ class Workout(models.Model):
         indexes = [
             # Serves the history list, date-range filters and weekly stats (ADR-0010).
             models.Index(fields=["user", "-performed_at"], name="workout_user_performed_idx"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "idempotency_key"],
+                condition=models.Q(idempotency_key__isnull=False),
+                name="workout_unique_idempotency_key_per_user",
+            ),
         ]
 
     def __str__(self) -> str:
