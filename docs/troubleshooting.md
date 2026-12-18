@@ -236,3 +236,70 @@ Entre el `GET` y el `SET` no hay atomicidad. *N* peticiones simultáneas leen el
 **Opciones evaluadas.** **Excluir `docs/` de ruff** (ruff se ocupa solo del código), dejar que ruff reformatee el fragmento (pierde la alineación pensada para leerse) o marcar el bloque como texto (pierde el resaltado y el problema reaparece con el siguiente bloque).
 
 **Solución elegida.** `docs` añadido a `extend-exclude` en `pyproject.toml`.
+
+---
+
+## 11. `workout-web` muestra estadísticas desactualizadas tras crear un entreno
+
+- **Fecha:** 2026-12-18
+- **Repositorio:** `workout-web`
+
+**Síntoma.** Tras crear un entreno de press banca a 85 kg, el historial lo muestra, pero Estadísticas sigue con 2 entrenos y Récords con 80 kg. La API, consultada en ese mismo momento, devuelve 3 entrenos y 6950 kg (`X-Cache: HIT`, porque Celery ya había recalentado la caché).
+
+**Causa.** No es la caché de la API. Las tres pantallas viven en un `IndexedStack`, así que se construyen al iniciar sesión y no se destruyen al cambiar de pestaña. Sus `FutureProvider` siguen vivos con la primera respuesta y nada les avisa de que los datos han cambiado.
+
+**Opciones evaluadas.**
+
+| Opción | A favor | En contra |
+|---|---|---|
+| **Invalidar al guardar** | Solo pide datos cuando algo cambia. Es el mismo modelo que el backend: invalidación explícita en la escritura. | Un cambio hecho desde otro dispositivo no se ve hasta pulsar recargar. |
+| Recargar al cambiar de pestaña | Siempre fresco, también con cambios de otros dispositivos. | Una petición por cada cambio de pestaña aunque no haya cambios, que además consume cuota del rate limit. |
+| Las dos | Lo más fresco posible. | La invalidación sobra si ya se recarga en cada visita. |
+
+**Solución elegida.** Tras un `201`, el formulario invalida `weeklyStatsProvider`, `recordsProvider` y `progressProvider`. Se vuelven a pedir en ese momento y, gracias al calentamiento de Celery (ADR-0014), suelen llegar como `HIT`. El botón de recargar de cada pantalla cubre los cambios hechos desde otro dispositivo. Por sí sola no bastó con pestañas ocultas: ver el #12.
+
+---
+
+## 12. La invalidación del #11 no llega a las pestañas ocultas
+
+- **Fecha:** 2026-12-18
+- **Repositorio:** `workout-web`
+
+**Síntoma.** Con la solución del #11 aplicada, se guarda un entreno a 90 kg. En la red se ve que el cliente vuelve a pedir semanas y récords, y la respuesta ya trae 90 kg. Aun así, la pestaña de Récords sigue mostrando 85 kg, y el gráfico de progreso ni siquiera repite su petición.
+
+**Causa.** Desde Riverpod 3, un `Consumer` pausa sus suscripciones cuando su widget deja de verse, y lo detecta con `TickerMode`. `IndexedStack` desactiva `TickerMode` en las pestañas ocultas, así que sus providers están pausados, y un provider pausado no programa su recarga al invalidarse (`riverpod-3.5.0/lib/src/core/element.dart:881`). Es una optimización del framework que choca con mantener pantallas ocultas vivas.
+
+**Opciones evaluadas.**
+
+| Opción | A favor | En contra |
+|---|---|---|
+| **Montar solo la pestaña visible** | Sin pausas no hay ambigüedad. Al volver a una pestaña se ven los datos que ya había, y solo se piden de nuevo si se invalidaron. Mantiene la decisión del #11. | El historial vuelve arriba al cambiar de pestaña. Los datos sobreviven al widget, así que hay que descartarlos al cambiar de usuario. |
+| Contador de revisión del que dependen los providers | Idiomático en Riverpod 3 y respeta la pausa. | Depende de la misma recarga al reanudar que acababa de fallar con `invalidate`. |
+| `Stack` con `Offstage` en lugar de `IndexedStack` | El cambio más pequeño. Conserva el scroll. | Rodea una optimización del framework: las pantallas ocultas siguen escuchando y animando. |
+
+**Solución elegida.** El shell monta solo la pestaña visible. Los providers de estadísticas dejan de ser `autoDispose`, y así conservan los datos entre visitas. Tanto ellos como el historial observan `currentUserProvider` (el email de la sesión), de modo que un logout o un cambio de cuenta los descarta y el siguiente usuario nunca ve datos ajenos.
+
+**Verificación.** Al cargar, solo se pide `/api/workouts/`. Con Récords mostrando 4 puntos de progreso, se guarda un entreno a 95 kg: justo después se piden `stats/records/` y `stats/progress/`, y al abrir la pestaña aparecen 5 puntos. Estadísticas, que no se visitó, no hace ninguna petición.
+
+---
+
+## 13. El navegador sigue ejecutando una build antigua de `workout-web`
+
+- **Fecha:** 2026-12-18
+- **Repositorio:** `workout-web`
+
+**Síntoma.** Tras reconstruir la imagen y recargar la página, el comportamiento es el de la build anterior. El navegador tiene `main.dart.js` con `Last-Modified` 02:04, el servidor sirve el de 02:55, y `performance.getEntriesByType('resource')` muestra `transferSize: 0` (servido desde caché, sin preguntar al servidor).
+
+**Causa.** La plantilla de nginx daba `Cache-Control: public, max-age=604800` a todo `.js`, suponiendo que los ficheros llevaban hash en el nombre. Flutter Web no lo hace: `main.dart.js`, `flutter_bootstrap.js` y los assets mantienen el mismo nombre en cada build. Con esa cabecera, el navegador usa su copia durante 7 días sin revalidar, y un despliegue no llega a los usuarios hasta que caduca. Mezclar un `index.html` nuevo con un `main.dart.js` viejo puede romper la app.
+
+**Opciones evaluadas.**
+
+| Opción | A favor | En contra |
+|---|---|---|
+| **Revalidar siempre (`no-cache` + `ETag`)** | Un despliegue llega en la siguiente recarga. Si nada cambió, la revalidación es un `304` sin cuerpo. Un CDN delante respeta las mismas cabeceras. | Una petición de ida y vuelta por fichero en cada carga. |
+| Caché corta (`max-age=300`) | Casi ninguna petición en recargas seguidas. | Durante 5 minutos puede mezclarse un `index.html` nuevo con un `main.dart.js` viejo. |
+| Renombrar con hash en el Dockerfile | Lo óptimo: ficheros `immutable` cacheados un año. | Flutter no lo soporta de forma nativa. Es un script propio que puede romperse con cada versión. |
+
+**Solución elegida.** `location /` sirve todo con `Cache-Control: no-cache` y `ETag`. Las rutas `/api/` y `/health/` no se tocan: sus cabeceras las decide la API.
+
+**Verificación.** `curl -I /main.dart.js` → `Cache-Control: no-cache` y `ETag`. Con `If-None-Match` → `304`, 0 bytes. Un navegador que ya tenía la cabecera de 7 días conserva su copia hasta que caduque; aquí se forzó con `fetch(url, {cache: "reload"})`. No afecta a nadie más porque esa configuración nunca se publicó.
