@@ -33,6 +33,19 @@ Cada decisión de diseño está documentada con su contexto, las alternativas ev
 | [0008](docs/decisions/0008-paginacion-por-cursor.md) | Paginación por cursor |
 | [0009](docs/decisions/0009-creacion-anidada-y-atomica.md) | Creación de entrenos anidada y atómica |
 | [0010](docs/decisions/0010-consultas-expuestas.md) | Consultas: filtros, estadísticas, récords y progreso |
+| [0011](docs/decisions/0011-decimales-como-texto.md) | Decimales como texto en toda la API |
+| [0012](docs/decisions/0012-idempotency-key-obligatoria.md) | `Idempotency-Key` obligatoria al crear entrenos |
+| [0013](docs/decisions/0013-limites-configurables-y-throttle-atomico.md) | Límites por entorno, throttle atómico e IP de cliente fiable |
+| [0014](docs/decisions/0014-celery-precalentar-cache.md) | Celery para precalentar la caché tras cada escritura |
+
+## Garantías de la API
+
+| Mecanismo | Comportamiento observable | Cómo se garantiza |
+|---|---|---|
+| **Idempotencia** | `POST /api/workouts/` exige `Idempotency-Key: <uuid>`. Un reintento devuelve la respuesta original con `Idempotent-Replayed: true`. Una petición concurrente con la misma clave recibe `409`. La misma clave con otro cuerpo recibe `422` | Lock `SET NX` en Redis + respuesta cacheada 24 h + `UNIQUE (user, idempotency_key)` en PostgreSQL |
+| **Rate limiting** | `429` con `Retry-After`. Límites separados de lectura y escritura por usuario, por IP para anónimos y uno estricto para registro y login | Contador atómico `INCR` por ventana en Redis, exacto bajo concurrencia |
+| **Caché** | Las estadísticas devuelven `X-Cache: HIT` o `MISS` | *Cache-aside* por usuario, invalidado en `on_commit` y precalentado por Celery |
+| **Degradación** | Si cae Redis, la API sigue respondiendo: la caché y el throttle se desactivan y los duplicados los frena la BD. Si cae el broker, las escrituras siguen funcionando | `safe_cache` y *fail open* en el throttle |
 
 ## Arquitectura
 
@@ -68,6 +81,8 @@ docker compose up --build
 - Healthcheck: http://localhost:8000/health/ (comprueba PostgreSQL y Redis y devuelve `503` si alguno falla)
 - Admin: http://localhost:8000/admin/ (antes, crea un superusuario con `docker compose run --rm api python manage.py createsuperuser`)
 
+Los límites de peticiones y los proxies de confianza se configuran en `.env` (`THROTTLE_RATE_*`, `TRUSTED_PROXY_COUNT`). Consulta [`.env.example`](.env.example).
+
 ¿Algún problema al arrancar? Consulta [`docs/troubleshooting.md`](docs/troubleshooting.md).
 
 ## Endpoints
@@ -81,7 +96,7 @@ Todas las rutas, salvo el registro, la obtención de tokens y el healthcheck, re
 | `POST` | `/api/auth/token/refresh/` | Renueva el token de acceso (rota el de renovación) |
 | `POST` | `/api/auth/logout/` | Invalida el token de renovación (lista negra) |
 | `GET` `PATCH` | `/api/me/` | Perfil del usuario autenticado |
-| `GET` `POST` | `/api/workouts/` | Historial paginado por cursor, con filtros `?from=&to=&type=`, y creación anidada y atómica |
+| `GET` `POST` | `/api/workouts/` | Historial paginado por cursor, con filtros `?from=&to=&type=`, y creación anidada y atómica (requiere `Idempotency-Key`) |
 | `GET` `PUT` `PATCH` `DELETE` | `/api/workouts/{id}/` | Detalle, edición (reemplaza los ejercicios) y borrado |
 | `GET` | `/api/stats/weekly/?weeks=8` | Entrenos, minutos y volumen por semana |
 | `GET` | `/api/stats/records/` | Récord de peso por ejercicio |
@@ -98,8 +113,9 @@ docker compose run --rm api ruff check .
 
 ```
 config/          Settings, URLs, WSGI/ASGI y app de Celery
-apps/core/       Piezas transversales (healthcheck, paginación)
+apps/core/       Piezas transversales: healthcheck, paginación, idempotencia, throttling, safe_cache
 apps/users/      Usuario propio, registro y autenticación JWT
-apps/workouts/   Entrenos y ejercicios: modelos, API y consultas (selectors.py)
+apps/workouts/   Entrenos y ejercicios: modelos, API, consultas (selectors.py),
+                 caché de estadísticas (stats.py) y tareas de Celery (tasks.py)
 docs/decisions/  ADRs
 ```

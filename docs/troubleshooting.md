@@ -170,3 +170,55 @@ Después, `python manage.py migrate` aplica `0002` y el resto con normalidad.
 | Excepción para `collectstatic` en `settings` | El Dockerfile no cambia. | Casos especiales según `sys.argv`: frágil y sorprendente. |
 
 **Solución elegida.** El paso de `collectstatic` genera una clave aleatoria de un solo uso con `secrets.token_urlsafe(64)`.
+
+---
+
+## 8. El throttle de DRF desborda el límite bajo concurrencia (y el ADR-0006 lo describía mal)
+
+- **Fecha:** 2026-12-18
+
+**Síntoma.** Detectado al revisar el código fuente de `rest_framework.throttling` antes de implementar el rate limiting, no en producción.
+
+**Causa.** `SimpleRateThrottle` guarda en caché la lista de marcas de tiempo de cada cliente (una ventana deslizante, no fija como afirmaba el ADR-0006) y la actualiza así:
+
+```python
+self.history = self.cache.get(self.key, [])   # GET
+...                                            # ¿len(history) < límite?
+self.cache.set(self.key, self.history, ...)    # SET
+```
+
+Entre el `GET` y el `SET` no hay atomicidad. *N* peticiones simultáneas leen el mismo historial, todas ven hueco y todas pasan. El límite se desborda justo ante una ráfaga concurrente, que es el escenario que debe frenar.
+
+**Opciones evaluadas.**
+
+| Opción | A favor | En contra |
+|---|---|---|
+| **Corregir el ADR + throttle atómico** | Límite exacto bajo concurrencia. O(1) por cliente. | Unas 30 líneas propias más sus tests. La ventana fija admite ráfagas en el borde. |
+| Corregir el ADR y aceptarlo | Cero código propio. | El límite es aproximado en el escenario clave del lab. |
+| Corregir el ADR y medirlo en el lab | Convierte la limitación en un hallazgo medido. | Demuestra un defecto en lugar de una protección. |
+
+**Solución elegida.** Throttle propio de ventana fija con `ADD` (SET NX EX) + `INCR` atómico en Redis, que conserva la interfaz de DRF ([ADR-0013](decisions/0013-limites-configurables-y-throttle-atomico.md)). El ADR-0006 conserva su texto original con una fe de erratas.
+
+**Verificación.** `test_limit_is_exact_under_concurrent_burst`: 40 peticiones desde 20 hilos con un límite de 5 → exactamente 5 `200` y 35 `429`.
+
+---
+
+## 9. El límite de login se puede saltar falsificando `X-Forwarded-For`
+
+- **Fecha:** 2026-12-18
+
+**Síntoma.** Detectado en la misma revisión del código de DRF.
+
+**Causa.** Con `NUM_PROXIES = None` (el valor por defecto), `get_ident()` devuelve la cabecera `X-Forwarded-For` completa si existe. Esa cabecera la escribe el cliente. Basta con enviar un valor distinto en cada petición para que cada intento de login cuente como un cliente nuevo: la fuerza bruta de contraseñas queda sin límite.
+
+**Opciones evaluadas.**
+
+| Opción | A favor | En contra |
+|---|---|---|
+| **`NUM_PROXIES` por entorno** | Mecanismo nativo de DRF. Correcto en local y tras un balanceador. | Hay que configurarlo bien al desplegar. |
+| Ignorar siempre `X-Forwarded-For` | No se puede falsificar. | Tras un balanceador, todos los clientes comparten una IP y se bloquean entre ellos. |
+| Limitar también por email | Frena la fuerza bruta aunque se falsifique la IP. | Permite bloquear la cuenta de otro a propósito. No arregla la causa. |
+
+**Solución elegida.** `TRUSTED_PROXY_COUNT` (por defecto `0`) alimenta `NUM_PROXIES`. Con `0` se usa la IP de la conexión TCP. Con `N` se toma el salto que añadió nuestro propio proxy, y lo que el cliente escriba a su izquierda se descarta.
+
+**Verificación.** `test_login_is_limited_per_ip_and_spoofed_forwarded_for_is_ignored`: 5 intentos con 5 `X-Forwarded-For` distintos y un límite de 3 → `401, 401, 401, 429, 429`.
