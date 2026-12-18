@@ -222,3 +222,17 @@ Entre el `GET` y el `SET` no hay atomicidad. *N* peticiones simultáneas leen el
 **Solución elegida.** `TRUSTED_PROXY_COUNT` (por defecto `0`) alimenta `NUM_PROXIES`. Con `0` se usa la IP de la conexión TCP. Con `N` se toma el salto que añadió nuestro propio proxy, y lo que el cliente escriba a su izquierda se descarta.
 
 **Verificación.** `test_login_is_limited_per_ip_and_spoofed_forwarded_for_is_ignored`: 5 intentos con 5 `X-Forwarded-For` distintos y un límite de 3 → `401, 401, 401, 429, 429`.
+
+---
+
+## 10. `ruff format --check` falla por un bloque de código dentro de la documentación
+
+- **Fecha:** 2026-12-18
+
+**Síntoma.** Con los tests y el linter en verde, `ruff format --check .` informa de que `docs/troubleshooting.md` se reformatearía.
+
+**Causa.** Ruff también formatea los bloques de código Python incrustados en Markdown. El fragmento del problema #8 tiene los comentarios alineados a mano para que se lea mejor.
+
+**Opciones evaluadas.** **Excluir `docs/` de ruff** (ruff se ocupa solo del código), dejar que ruff reformatee el fragmento (pierde la alineación pensada para leerse) o marcar el bloque como texto (pierde el resaltado y el problema reaparece con el siguiente bloque).
+
+**Solución elegida.** `docs` añadido a `extend-exclude` en `pyproject.toml`.

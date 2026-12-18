@@ -6,7 +6,7 @@ addopts = "-q"
 [tool.ruff]
 line-length = 100
 target-version = "py313"
-extend-exclude = ["**/migrations/*"]
+extend-exclude = ["**/migrations/*", "docs"]  # Docs keep hand-formatted snippets (troubleshooting #10).
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "DJ"]
