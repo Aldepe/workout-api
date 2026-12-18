@@ -14,3 +14,7 @@ Cada decisión relevante de diseño se documenta aquí: contexto, opciones evalu
 | [0008](0008-paginacion-por-cursor.md) | Paginación por cursor | Aceptada |
 | [0009](0009-creacion-anidada-y-atomica.md) | Creación de entrenos anidada y atómica | Aceptada |
 | [0010](0010-consultas-expuestas.md) | Consultas expuestas: filtros, estadísticas semanales, récords y progreso | Aceptada |
+| [0011](0011-decimales-como-texto.md) | Decimales serializados como texto en toda la API | Aceptada |
+| [0012](0012-idempotency-key-obligatoria.md) | `Idempotency-Key` obligatoria en la creación de entrenos | Aceptada |
+| [0013](0013-limites-configurables-y-throttle-atomico.md) | Límites configurables por entorno, throttle atómico e IP de cliente fiable | Aceptada (corrige 0006) |
+| [0014](0014-celery-precalentar-cache.md) | Celery para precalentar la caché de estadísticas tras cada escritura | Aceptada |

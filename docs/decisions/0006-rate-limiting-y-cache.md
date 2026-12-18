@@ -1,6 +1,6 @@
 # ADR-0006 — Rate limiting con DRF throttling y caché cache-aside con invalidación explícita
 
-- **Estado:** Aceptada
+- **Estado:** Aceptada. La parte de rate limiting queda corregida por el [ADR-0013](0013-limites-configurables-y-throttle-atomico.md).
 - **Fecha:** 2026-12-17
 - **Decisor:** Álvaro Delgado
 
@@ -38,6 +38,8 @@ Una app de consumo sufre picos virales, clientes con bugs que hacen peticiones e
 - **Delegar en el framework lo que ya resuelve bien.** El throttling de DRF está probado en producción y forma parte del stack del equipo (ADR-0001). Cada línea de infraestructura propia es una responsabilidad más que mantener, testear y explicar.
 - **Invalidación simple y correcta.** Invalidar al escribir garantiza la coherencia sin depender de TTLs cortos. El TTL queda solo como red de seguridad.
 - **Trade-off asumido.** La ventana fija del throttling de DRF admite ráfagas en el borde de la ventana. Si las métricas mostraran abuso real de este patrón, el siguiente paso sería un *token bucket* atómico en Redis, sustituible sin cambiar el contrato de la API.
+
+  > **Fe de erratas (2026-12-18).** Revisando el código fuente durante la implementación se vio que esta afirmación es incorrecta. El throttle de DRF usa una ventana deslizante con una lectura-modificación-escritura no atómica, que se desborda bajo concurrencia. El [ADR-0013](0013-limites-configurables-y-throttle-atomico.md) lo sustituye por un contador atómico. El texto original se conserva como registro.
 
 ## Consecuencias
 
