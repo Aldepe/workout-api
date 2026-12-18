@@ -1,6 +1,6 @@
 # ADR-0018 — Escenarios del lab de carga
 
-- **Estado:** Aceptada
+- **Estado:** Aceptada (completada por ADR-0022)
 - **Fecha:** 2026-12-18
 - **Decisor:** Álvaro Delgado
 - **Afecta a:** `workout-lab`

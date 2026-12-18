@@ -25,3 +25,4 @@ Cada decisión relevante de diseño se documenta aquí: contexto, opciones evalu
 | [0019](0019-topologia-local-red-compartida-y-modo-lab.md) | Topología local: red Docker compartida y modo lab por fichero de override | Aceptada |
 | [0020](0020-fl-chart-para-graficas.md) | `fl_chart` para las gráficas de los clientes | Aceptada |
 | [0021](0021-alcance-de-workout-web.md) | Alcance de `workout-web` | Aceptada |
+| [0022](0022-diseno-de-workout-lab.md) | Diseño de `workout-lab`: usuario efímero, cliente propio, métricas y controles | Aceptada |

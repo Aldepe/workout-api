@@ -44,6 +44,7 @@ Cada decisión de diseño está documentada con su contexto, las alternativas ev
 | [0019](docs/decisions/0019-topologia-local-red-compartida-y-modo-lab.md) | Red Docker compartida y modo lab por override |
 | [0020](docs/decisions/0020-fl-chart-para-graficas.md) | `fl_chart` para las gráficas |
 | [0021](docs/decisions/0021-alcance-de-workout-web.md) | Alcance de `workout-web` |
+| [0022](docs/decisions/0022-diseno-de-workout-lab.md) | Diseño de `workout-lab`: usuario efímero, cliente propio, métricas y controles |
 
 ## Garantías de la API
 
