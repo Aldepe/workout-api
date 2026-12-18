@@ -56,3 +56,117 @@ La huella guardada (`SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU`) se con
 | Borrar la clave y verificarla a mano | Control total. | Más pasos para llegar al mismo resultado ya verificado. |
 
 **Solución elegida.** Reintentar el push por SSH, una vez verificada la clave de host contra la huella oficial de GitHub.
+
+---
+
+## 3. Récords personales: `FieldError: Cannot resolve keyword 'key' into field`
+
+- **Fecha:** 2026-12-18
+
+**Síntoma.** De 23 tests pasan 22. Falla `GET /api/stats/records/`.
+
+**Causa.** La consulta agrupa por el nombre del ejercicio en minúsculas, mediante una anotación `key`, y se queda con la primera fila de cada grupo usando `DISTINCT ON`. El `.values()` final no incluía `key`, y Django la descartaba antes de construir la cláusula `DISTINCT ON`.
+
+**Opciones evaluadas.**
+
+| Opción | A favor | En contra |
+|---|---|---|
+| **Incluir `key` en `.values()`** | Corrige la causa con el mínimo cambio. Mantiene una sola consulta con `DISTINCT ON`. | Ligado a PostgreSQL, como el resto del stack. |
+| Subconsulta con `OuterRef` | SQL portable. | Más compleja y más lenta con muchos ejercicios. |
+| Calcularlo en Python | Fácil de leer. | Contradice el ADR-0010 y el coste crece con el historial. |
+
+**Solución elegida.** Incluir `key` en `.values()`, con un comentario en el código que explica por qué debe estar ahí.
+
+---
+
+## 4. `InconsistentMigrationHistory` al pasar a un modelo de usuario propio
+
+- **Fecha:** 2026-12-18
+
+**Síntoma.** `migrate` falla con `Migration admin.0001_initial is applied before its dependency users.0001_initial`.
+
+**Causa.** La base de datos se creó con el `User` por defecto de Django (`auth_user`). Al fijar `AUTH_USER_MODEL = "users.User"` (ADR-0007), las migraciones ya aplicadas (`admin`, `token_blacklist`) pasan a depender de una migración de `users` que nunca se aplicó.
+
+**Opciones evaluadas.**
+
+| Opción | A favor | En contra |
+|---|---|---|
+| Recrear la BD local | Estándar en desarrollo, rápido. | Solo vale cuando no hay datos que conservar. No ejercita el procedimiento real. |
+| **Migración manual del historial** | Es el procedimiento que exigiría producción. Queda probado y documentado. | Más trabajo y más delicado. |
+| Usar una BD nueva | No borra nada. | Deja restos y hace divergir `.env` y `.env.example`. |
+
+**Solución elegida.** Migración manual, siguiendo el procedimiento que se aplicaría en producción. Se hace en dos migraciones para que la tabla existente nunca se pierda:
+
+1. **`users.0001_mirror_auth_user`.** Un `User` propio que replica exactamente `auth.User` y apunta a su tabla (`db_table = "auth_user"`). En una BD nueva crea esa tabla. En una BD existente **se marca como aplicada sin ejecutarse**, porque la tabla ya existe con ese esquema.
+2. **`users.0002_email_login_and_own_table`.** Evoluciona el modelo a su forma final: elimina `username`, hace `email` único y renombra la tabla a `users_user`. Django renombra también las tablas M2M de grupos y permisos, y PostgreSQL mantiene las claves foráneas que apuntan a la tabla.
+
+**Runbook para una base de datos existente**, en una sola transacción, antes de desplegar el código nuevo:
+
+```sql
+BEGIN;
+INSERT INTO django_migrations (app, name, applied)
+VALUES ('users', '0001_mirror_auth_user', now());
+UPDATE django_content_type SET app_label = 'users'
+WHERE app_label = 'auth' AND model = 'user';
+COMMIT;
+```
+
+Después, `python manage.py migrate` aplica `0002` y el resto con normalidad.
+
+> **En producción, con usuarios reales**, haría falta un paso de datos antes de `0002`: rellenar los emails vacíos y resolver los duplicados (sin distinguir mayúsculas). Si no, la restricción `UNIQUE` sobre `email` fallaría. Aquí la tabla estaba vacía y no fue necesario.
+
+**Verificación.** La BD local migró sin perder tablas (`users_user`, `users_user_groups`, `users_user_user_permissions`). La suite de tests, que crea una BD nueva desde cero, confirma que el camino limpio también funciona.
+
+---
+
+## 5. `InsecureKeyLengthWarning`: clave de firma de JWT demasiado corta
+
+- **Fecha:** 2026-12-18
+
+**Síntoma.** Los tests de autenticación avisan de que la clave HMAC mide 22 bytes, por debajo de los 32 recomendados para HS256 (RFC 7518 §3.2).
+
+**Causa.** SimpleJWT firma con `DJANGO_SECRET_KEY`, y la clave de ejemplo de `.env.example` era corta.
+
+**Opciones evaluadas.**
+
+| Opción | A favor | En contra |
+|---|---|---|
+| **Clave larga + validación al arrancar** | Corrige la causa e impide desplegar con una clave débil (*fail fast*). | Unas líneas más en `settings`. |
+| Solo alargar la clave de ejemplo | Cambio mínimo. | Nada impide desplegar con una clave corta o la de ejemplo. |
+| Clave JWT separada | Permite rotar los JWT de forma independiente. | Otra variable más. Por sí sola no resuelve la longitud. |
+
+**Solución elegida.** Una clave de ejemplo de más de 50 caracteres con el prefijo `dev-only`. Con `DEBUG=false`, la aplicación **se niega a arrancar** (`ImproperlyConfigured`) si la clave mide menos de 50 caracteres o es la de ejemplo.
+
+---
+
+## 6. `UserWarning: No directory at: /app/staticfiles/`
+
+- **Fecha:** 2026-12-18
+
+**Síntoma.** El aviso aparece al ejecutar los tests con el código montado como volumen.
+
+**Causa.** Los estáticos se generan dentro de la imagen con `collectstatic`, pero el volumen montado en `/app` oculta esa carpeta. No afecta a producción.
+
+**Opciones evaluadas.** Filtrar el aviso en pytest (lo oculta en vez de resolverlo), **crear `STATIC_ROOT` si no existe** (elimina la causa) o dejarlo (ruido que puede esconder avisos importantes).
+
+**Solución elegida.** `settings` crea `STATIC_ROOT` si no existe.
+
+---
+
+## 7. El build de Docker falla tras añadir la validación de la clave
+
+- **Fecha:** 2026-12-18
+
+**Síntoma.** `docker compose build` falla en el paso de `collectstatic` con `ImproperlyConfigured`.
+
+**Causa.** Es una consecuencia directa del problema 5. El Dockerfile ejecutaba `collectstatic` con la clave provisional `build-only` (10 caracteres) y `DEBUG` desactivado, y la nueva validación lo detenía. Funcionaba tal y como se diseñó.
+
+**Opciones evaluadas.**
+
+| Opción | A favor | En contra |
+|---|---|---|
+| **Clave aleatoria en el build** | La validación queda intacta en todos los entornos. La imagen no contiene ninguna clave fija. | Una línea de Dockerfile menos legible. |
+| `DEBUG=true` solo en el build | Cambio mínimo. | Mete un flag de depuración en el build de producción. |
+| Excepción para `collectstatic` en `settings` | El Dockerfile no cambia. | Casos especiales según `sys.argv`: frágil y sorprendente. |
+
+**Solución elegida.** El paso de `collectstatic` genera una clave aleatoria de un solo uso con `secrets.token_urlsafe(64)`.
