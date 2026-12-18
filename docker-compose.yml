@@ -37,6 +37,10 @@ services:
              gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --access-logfile -"
     ports:
       - "8000:8000"
+    networks:
+      default:
+      workout-net:
+        aliases: [api]  # Clients' nginx reaches the API as http://api:8000 (ADR-0019).
 
   worker:
     <<: *app
@@ -44,3 +48,8 @@ services:
 
 volumes:
   pgdata:
+
+networks:
+  # Shared with workout-web and workout-lab, which declare it as external.
+  workout-net:
+    name: workout-net

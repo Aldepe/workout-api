@@ -1,0 +1,12 @@
+# Lab mode (ADR-0018, ADR-0019): low limits so protections show up with few requests,
+# and the API sits behind the client's nginx (ADR-0017).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.lab.yml up -d
+services:
+  api:
+    environment:
+      THROTTLE_RATE_USER_READ: 20/min
+      THROTTLE_RATE_USER_WRITE: 10/min
+      THROTTLE_RATE_ANON: 10/min
+      THROTTLE_RATE_AUTH: 10/min
+      TRUSTED_PROXY_COUNT: "1"
