@@ -18,3 +18,7 @@ Cada decisión relevante de diseño se documenta aquí: contexto, opciones evalu
 | [0012](0012-idempotency-key-obligatoria.md) | `Idempotency-Key` obligatoria en la creación de entrenos | Aceptada |
 | [0013](0013-limites-configurables-y-throttle-atomico.md) | Límites configurables por entorno, throttle atómico e IP de cliente fiable | Aceptada (corrige 0006) |
 | [0014](0014-celery-precalentar-cache.md) | Celery para precalentar la caché de estadísticas tras cada escritura | Aceptada |
+| [0015](0015-flutter-build-en-docker.md) | Los clientes Flutter se compilan en Docker en varias etapas | Aceptada |
+| [0016](0016-riverpod-y-estructura-por-funcionalidad.md) | Riverpod y estructura por funcionalidad en los clientes Flutter | Aceptada |
+| [0017](0017-nginx-proxy-mismo-origen.md) | nginx como proxy inverso: los clientes y la API comparten origen | Aceptada |
+| [0018](0018-escenarios-del-lab.md) | Escenarios del lab de carga | Aceptada |

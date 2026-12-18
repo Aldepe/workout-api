@@ -37,6 +37,10 @@ Cada decisión de diseño está documentada con su contexto, las alternativas ev
 | [0012](docs/decisions/0012-idempotency-key-obligatoria.md) | `Idempotency-Key` obligatoria al crear entrenos |
 | [0013](docs/decisions/0013-limites-configurables-y-throttle-atomico.md) | Límites por entorno, throttle atómico e IP de cliente fiable |
 | [0014](docs/decisions/0014-celery-precalentar-cache.md) | Celery para precalentar la caché tras cada escritura |
+| [0015](docs/decisions/0015-flutter-build-en-docker.md) | Clientes Flutter compilados en Docker en varias etapas |
+| [0016](docs/decisions/0016-riverpod-y-estructura-por-funcionalidad.md) | Riverpod y estructura por funcionalidad |
+| [0017](docs/decisions/0017-nginx-proxy-mismo-origen.md) | nginx como proxy del mismo origen (sin CORS) |
+| [0018](docs/decisions/0018-escenarios-del-lab.md) | Escenarios del lab de carga |
 
 ## Garantías de la API
 
