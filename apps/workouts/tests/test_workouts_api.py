@@ -16,8 +16,8 @@ PAYLOAD = {
 }
 
 
-def test_create_workout_with_nested_exercises(auth_api, user):
-    response = auth_api.post("/api/workouts/", PAYLOAD, format="json")
+def test_create_workout_with_nested_exercises(auth_api, user, idem_key):
+    response = auth_api.post("/api/workouts/", PAYLOAD, format="json", **idem_key)
 
     assert response.status_code == 201
     body = response.json()
@@ -26,10 +26,10 @@ def test_create_workout_with_nested_exercises(auth_api, user):
     assert Workout.objects.get().user == user
 
 
-def test_create_is_atomic_when_an_exercise_is_invalid(auth_api):
+def test_create_is_atomic_when_an_exercise_is_invalid(auth_api, idem_key):
     payload = {**PAYLOAD, "exercises": [*PAYLOAD["exercises"], {"name": "Remo", "sets": 0}]}
 
-    response = auth_api.post("/api/workouts/", payload, format="json")
+    response = auth_api.post("/api/workouts/", payload, format="json", **idem_key)
 
     assert response.status_code == 400
     assert Workout.objects.count() == 0

@@ -19,6 +19,7 @@ class HealthView(APIView):
 
     authentication_classes: list = []
     permission_classes = [AllowAny]
+    throttle_classes: list = []  # Probes from load balancers must never be throttled.
 
     def get(self, request: Request) -> Response:
         checks = {

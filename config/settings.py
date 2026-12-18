@@ -127,6 +127,21 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "apps.core.pagination.DefaultCursorPagination",  # ADR-0008
     "PAGE_SIZE": 20,
+    # Rate limiting (ADR-0013): atomic counters in Redis, rates per environment.
+    "DEFAULT_THROTTLE_CLASSES": [
+        "apps.core.throttling.UserReadThrottle",
+        "apps.core.throttling.UserWriteThrottle",
+        "apps.core.throttling.AnonThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "user_read": os.environ.get("THROTTLE_RATE_USER_READ", "120/min"),
+        "user_write": os.environ.get("THROTTLE_RATE_USER_WRITE", "30/min"),
+        "anon": os.environ.get("THROTTLE_RATE_ANON", "20/min"),
+        "auth": os.environ.get("THROTTLE_RATE_AUTH", "5/min"),
+    },
+    # Number of trusted proxies in front of the API. 0 = ignore X-Forwarded-For
+    # (it is client-controlled) and use the TCP peer address (troubleshooting #9).
+    "NUM_PROXIES": int(os.environ.get("TRUSTED_PROXY_COUNT", "0")),
 }
 
 SIMPLE_JWT = {
