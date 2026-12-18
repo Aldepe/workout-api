@@ -35,7 +35,11 @@ INSTALLED_APPS = [
     "rest_framework_simplejwt.token_blacklist",
     # Local
     "apps.core",
+    "apps.users",
+    "apps.workouts",
 ]
+
+AUTH_USER_MODEL = "users.User"  # ADR-0007: fixed from the very first migration.
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -112,7 +116,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
-    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "DEFAULT_PAGINATION_CLASS": "apps.core.pagination.DefaultCursorPagination",  # ADR-0008
     "PAGE_SIZE": 20,
 }
 
@@ -140,6 +144,8 @@ USE_TZ = True
 # --- Static files (admin) -----------------------------------------------------
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# Exists even when the code is bind-mounted over the image (troubleshooting #6).
+STATIC_ROOT.mkdir(exist_ok=True)
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},

@@ -29,6 +29,10 @@ Cada decisión de diseño está documentada con su contexto, las alternativas ev
 | [0004](docs/decisions/0004-modelo-de-datos.md) | Modelo de datos: `User`, `Workout` y `Exercise` |
 | [0005](docs/decisions/0005-autenticacion-jwt.md) | Autenticación con JWT |
 | [0006](docs/decisions/0006-rate-limiting-y-cache.md) | Rate limiting y caché con invalidación explícita |
+| [0007](docs/decisions/0007-modelo-de-usuario-propio.md) | Modelo de usuario propio con login por email |
+| [0008](docs/decisions/0008-paginacion-por-cursor.md) | Paginación por cursor |
+| [0009](docs/decisions/0009-creacion-anidada-y-atomica.md) | Creación de entrenos anidada y atómica |
+| [0010](docs/decisions/0010-consultas-expuestas.md) | Consultas: filtros, estadísticas, récords y progreso |
 
 ## Arquitectura
 
@@ -66,6 +70,23 @@ docker compose up --build
 
 ¿Algún problema al arrancar? Consulta [`docs/troubleshooting.md`](docs/troubleshooting.md).
 
+## Endpoints
+
+Todas las rutas, salvo el registro, la obtención de tokens y el healthcheck, requieren `Authorization: Bearer <access>`.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| `POST` | `/api/auth/register/` | Registro con email y contraseña |
+| `POST` | `/api/auth/token/` | Login: devuelve el token de acceso y el de renovación |
+| `POST` | `/api/auth/token/refresh/` | Renueva el token de acceso (rota el de renovación) |
+| `POST` | `/api/auth/logout/` | Invalida el token de renovación (lista negra) |
+| `GET` `PATCH` | `/api/me/` | Perfil del usuario autenticado |
+| `GET` `POST` | `/api/workouts/` | Historial paginado por cursor, con filtros `?from=&to=&type=`, y creación anidada y atómica |
+| `GET` `PUT` `PATCH` `DELETE` | `/api/workouts/{id}/` | Detalle, edición (reemplaza los ejercicios) y borrado |
+| `GET` | `/api/stats/weekly/?weeks=8` | Entrenos, minutos y volumen por semana |
+| `GET` | `/api/stats/records/` | Récord de peso por ejercicio |
+| `GET` | `/api/stats/progress/?exercise=` | Evolución de un ejercicio en el tiempo |
+
 ## Tests y calidad
 
 ```bash
@@ -77,6 +98,8 @@ docker compose run --rm api ruff check .
 
 ```
 config/          Settings, URLs, WSGI/ASGI y app de Celery
-apps/core/       Piezas transversales (healthcheck)
+apps/core/       Piezas transversales (healthcheck, paginación)
+apps/users/      Usuario propio, registro y autenticación JWT
+apps/workouts/   Entrenos y ejercicios: modelos, API y consultas (selectors.py)
 docs/decisions/  ADRs
 ```
