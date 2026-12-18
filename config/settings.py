@@ -8,6 +8,8 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -21,6 +23,13 @@ def env_list(name: str, default: str = "") -> list[str]:
 
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 DEBUG = env_bool("DJANGO_DEBUG")
+
+# The secret key also signs the JWTs (HS256). Fail fast instead of running in
+# production with a weak or placeholder key (troubleshooting #5).
+if not DEBUG and (len(SECRET_KEY) < 50 or SECRET_KEY.startswith("dev-only")):
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY debe tener al menos 50 caracteres y no ser la clave de ejemplo."
+    )
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
 INSTALLED_APPS = [

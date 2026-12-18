@@ -15,8 +15,10 @@ RUN pip install -r ${REQUIREMENTS}
 
 COPY . .
 
-# Static files for the admin, served by WhiteNoise. The key is only a build-time placeholder.
-RUN DJANGO_SECRET_KEY=build-only python manage.py collectstatic --noinput
+# Static files for the admin, served by WhiteNoise. A throwaway random key satisfies the
+# settings validation without baking any fixed secret into the image (troubleshooting #7).
+RUN DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(64))')" \
+    python manage.py collectstatic --noinput
 
 RUN useradd --create-home --uid 1000 app && chown -R app:app /app
 USER app
