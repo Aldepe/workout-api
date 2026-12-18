@@ -46,6 +46,7 @@ Cada decisión de diseño está documentada con su contexto, las alternativas ev
 | [0021](docs/decisions/0021-alcance-de-workout-web.md) | Alcance de `workout-web` |
 | [0022](docs/decisions/0022-diseno-de-workout-lab.md) | Diseño de `workout-lab`: usuario efímero, cliente propio, métricas y controles |
 | [0023](docs/decisions/0023-sistema-visual-de-los-clientes.md) | Sistema visual de los clientes: paleta, tipografía y componentes |
+| [0024](docs/decisions/0024-movimiento-e-iconografia.md) | Movimiento e iconografía de los clientes |
 
 ## Garantías de la API
 

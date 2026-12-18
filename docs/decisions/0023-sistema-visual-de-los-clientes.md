@@ -1,6 +1,6 @@
 # ADR-0023 — Sistema visual de los clientes: paleta, tipografía y componentes
 
-- **Estado:** Aceptada
+- **Estado:** Aceptada (completada por ADR-0024)
 - **Fecha:** 2026-12-18
 - **Decisor:** Álvaro Delgado
 - **Afecta a:** `workout-web`, `workout-lab`
