@@ -303,3 +303,49 @@ Entre el `GET` y el `SET` no hay atomicidad. *N* peticiones simultáneas leen el
 **Solución elegida.** `location /` sirve todo con `Cache-Control: no-cache` y `ETag`. Las rutas `/api/` y `/health/` no se tocan: sus cabeceras las decide la API.
 
 **Verificación.** `curl -I /main.dart.js` → `Cache-Control: no-cache` y `ETag`. Con `If-None-Match` → `304`, 0 bytes. Un navegador que ya tenía la cabecera de 7 días conserva su copia hasta que caduque; aquí se forzó con `fetch(url, {cache: "reload"})`. No afecta a nadie más porque esa configuración nunca se publicó.
+
+---
+
+## 14. La etiqueta flotante corta el borde de los campos con relleno
+
+- **Fecha:** 2026-12-18
+- **Repositorio:** `workout-web`, `workout-lab` (tema compartido del ADR-0023)
+
+**Síntoma.** Al enfocar un campo con etiqueta (por ejemplo «Notas»), la etiqueta sube y abre un hueco en el borde azul. Sobre un fondo relleno, el corte se ve como un defecto.
+
+**Causa.** El primer tema usaba `OutlineInputBorder`, que está pensado para campos sin relleno: coloca la etiqueta flotante sobre la línea del borde y recorta el contorno para dejarle sitio. Con `filled: true` el recorte deja a la vista el fondo de la página.
+
+**Opciones evaluadas.**
+
+| Opción | A favor | En contra |
+|---|---|---|
+| **Estilo «relleno» de M3 (`UnderlineInputBorder` redondeado)** | Es el patrón de Material 3 para campos con relleno: la etiqueta flota dentro del campo. Un cambio en el tema, cero en las pantallas. | Al enfocar se ve un subrayado de acento en lugar de un contorno completo. |
+| Sin etiqueta flotante (`FloatingLabelBehavior.never`) | El contorno se mantiene entero. | La etiqueta desaparece al escribir: en «Duración (min)» no se sabe qué número es. |
+| Etiquetas encima del campo, fuera del `InputDecoration` | Control total del aspecto. | Hay que tocar todos los formularios de los dos clientes. |
+
+**Solución aplicada.** Estilo «relleno» de M3 en `theme.dart` (en los dos repos). Las celdas de la tabla de ejercicios, que no tienen etiqueta, conservan su contorno y un foco azul completo.
+
+**Verificación.** Al enfocar «Notas» y «Duración (min)», la etiqueta queda dentro del campo y el borde no se corta. Las celdas `SERIES / REPES / KG` muestran el contorno azul al enfocarse.
+
+---
+
+## 15. La etiqueta superior del eje Y se solapa en las gráficas de barras
+
+- **Fecha:** 2026-12-18
+- **Repositorio:** `workout-web` (volumen semanal), `workout-lab` (caché)
+
+**Síntoma.** Arriba del eje Y aparecen dos etiquetas encimadas: «22K» sobre «20K» en el volumen semanal, «80.2» sobre «80» en la latencia del lab.
+
+**Causa.** Las dos gráficas fijan `maxY` con margen (`máximo × 1,2`) para que la barra más alta no toque el borde. `fl_chart` siempre dibuja la etiqueta de `maxY` aunque no caiga en la rejilla, y queda a pocos píxeles de la última línea. El fallo ya estaba antes del rediseño, pero con la nueva tipografía se nota más.
+
+**Opciones evaluadas.**
+
+| Opción | A favor | En contra |
+|---|---|---|
+| **Ocultar la etiqueta de `maxY` si no cae en la rejilla** | Unas líneas en `getTitlesWidget`; el margen superior se mantiene. | La parte alta del eje queda sin número (es solo margen). |
+| Redondear `maxY` al siguiente múltiplo del intervalo | Todas las etiquetas caen en la rejilla. | Hay que calcular el intervalo a mano, y el margen varía mucho según los datos. |
+| Quitar el margen (`maxY = máximo`) | Sin código extra. | La barra más alta toca el borde y su tooltip queda cortado. |
+
+**Solución aplicada.** Ocultar la etiqueta de `maxY` cuando no es múltiplo del intervalo aplicado (`meta.appliedInterval`), en las dos gráficas.
+
+**Verificación.** El eje del volumen semanal termina en «20K» y el de la latencia del lab en un múltiplo de 10 («90» en una ejecución con un MISS de 76 ms), sin solapes.
