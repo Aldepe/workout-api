@@ -41,6 +41,9 @@ Cada decisión de diseño está documentada con su contexto, las alternativas ev
 | [0016](docs/decisions/0016-riverpod-y-estructura-por-funcionalidad.md) | Riverpod y estructura por funcionalidad |
 | [0017](docs/decisions/0017-nginx-proxy-mismo-origen.md) | nginx como proxy del mismo origen (sin CORS) |
 | [0018](docs/decisions/0018-escenarios-del-lab.md) | Escenarios del lab de carga |
+| [0019](docs/decisions/0019-topologia-local-red-compartida-y-modo-lab.md) | Red Docker compartida y modo lab por override |
+| [0020](docs/decisions/0020-fl-chart-para-graficas.md) | `fl_chart` para las gráficas |
+| [0021](docs/decisions/0021-alcance-de-workout-web.md) | Alcance de `workout-web` |
 
 ## Garantías de la API
 

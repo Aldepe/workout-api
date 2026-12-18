@@ -22,3 +22,6 @@ Cada decisión relevante de diseño se documenta aquí: contexto, opciones evalu
 | [0016](0016-riverpod-y-estructura-por-funcionalidad.md) | Riverpod y estructura por funcionalidad en los clientes Flutter | Aceptada |
 | [0017](0017-nginx-proxy-mismo-origen.md) | nginx como proxy inverso: los clientes y la API comparten origen | Aceptada |
 | [0018](0018-escenarios-del-lab.md) | Escenarios del lab de carga | Aceptada |
+| [0019](0019-topologia-local-red-compartida-y-modo-lab.md) | Topología local: red Docker compartida y modo lab por fichero de override | Aceptada |
+| [0020](0020-fl-chart-para-graficas.md) | `fl_chart` para las gráficas de los clientes | Aceptada |
+| [0021](0021-alcance-de-workout-web.md) | Alcance de `workout-web` | Aceptada |
