@@ -26,3 +26,4 @@ Cada decisión relevante de diseño se documenta aquí: contexto, opciones evalu
 | [0020](0020-fl-chart-para-graficas.md) | `fl_chart` para las gráficas de los clientes | Aceptada |
 | [0021](0021-alcance-de-workout-web.md) | Alcance de `workout-web` | Aceptada |
 | [0022](0022-diseno-de-workout-lab.md) | Diseño de `workout-lab`: usuario efímero, cliente propio, métricas y controles | Aceptada |
+| [0023](0023-sistema-visual-de-los-clientes.md) | Sistema visual de los clientes: paleta, tipografía y componentes | Aceptada |

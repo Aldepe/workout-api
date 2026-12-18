@@ -45,6 +45,7 @@ Cada decisión de diseño está documentada con su contexto, las alternativas ev
 | [0020](docs/decisions/0020-fl-chart-para-graficas.md) | `fl_chart` para las gráficas |
 | [0021](docs/decisions/0021-alcance-de-workout-web.md) | Alcance de `workout-web` |
 | [0022](docs/decisions/0022-diseno-de-workout-lab.md) | Diseño de `workout-lab`: usuario efímero, cliente propio, métricas y controles |
+| [0023](docs/decisions/0023-sistema-visual-de-los-clientes.md) | Sistema visual de los clientes: paleta, tipografía y componentes |
 
 ## Garantías de la API
 
